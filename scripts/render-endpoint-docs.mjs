@@ -75,6 +75,8 @@ const lines = [
   '',
   `Frontend bundle version: **${catalog.source.frontendVersion}**. Capture date: **${catalog.source.capturedAt}**.`,
   '',
+  'This document describes the static catalog capture. The deployed MCP detects the active public frontend version at runtime and reports both frontendVersion and catalogVersion; a newer active version does not mean that every route and parameter has been recaptured or validated.',
+  '',
   'This is a client-side route inventory from the loaded webpack bundle and observed Chrome Network requests. It is not a server controller specification. Dynamic path slots (`{param1}`, `{param2}`) preserve their order from the frontend callsite; the available schema and side effects may vary by account role and request body.',
   '',
   '## Evidence and transport',

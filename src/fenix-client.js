@@ -3,8 +3,12 @@ import { CookieJar } from 'tough-cookie';
 
 const MAX_RESPONSE_BYTES = 1_000_000;
 const MAX_REQUEST_BYTES = 1_000_000;
+const OFFICIAL_FENIX_ORIGIN = 'https://fenix.cbm.ba.gov.br';
+const FENIX_FALLBACK_FRONTEND_VERSION = '2.19.2';
 const API_PREFIX = '/api/v1/';
 const limiterBySession = new Map();
+const FRONTEND_DETECTION_TTL_MS = 6 * 60 * 60_000;
+let frontendDetectionCache = null;
 
 export class FenixApiError extends Error {
   constructor(message, { status, method, operationId, code, validationFields, responseContentType, responseBodyType, responseKeys } = {}) {
@@ -95,6 +99,65 @@ function parsePayload(text, contentType) {
   if (!text) return null;
   if (!/(?:json|text\/)/i.test(contentType || '')) return { bodyOmitted: true, contentType: contentType || 'unknown' };
   try { return JSON.parse(text); } catch { return text; }
+}
+
+
+function parseFenixBundleHash(indexHtml) {
+  const match = /\/js\/app\.([0-9a-f]{8,40})\.js/i.exec(String(indexHtml || ''));
+  return match ? match[1] : null;
+}
+
+function parseFenixFrontendVersion(bundleJs) {
+  const src = String(bundleJs || '');
+  const info = /info:\s*\{\s*version:\s*"(\d+\.\d+\.\d+)"/.exec(src);
+  if (info && info[1]) return info[1];
+  const generic = /version:\s*"(\d+\.\d+\.\d+)"/.exec(src);
+  return generic && generic[1] ? generic[1] : null;
+}
+
+export async function detectFenixFrontendVersion({
+  timeoutMs = 5_000,
+  fallbackVersion = FENIX_FALLBACK_FRONTEND_VERSION
+} = {}) {
+  const cached = frontendDetectionCache;
+  if (cached && cached.expiresAt > Date.now()) {
+    return { version: cached.version, bundleHash: cached.bundleHash, source: 'cache' };
+  }
+
+  try {
+    const requestTimeoutMs = Math.max(1_000, Math.min(timeoutMs, 5_000));
+    const indexResponse = await fetchWithTimeout(new URL('/', OFFICIAL_FENIX_ORIGIN), {
+      headers: { Accept: 'text/html' },
+      redirect: 'manual'
+    }, requestTimeoutMs);
+    if (!indexResponse.ok) throw new Error('Fenix public index unavailable');
+
+    const bundleHash = parseFenixBundleHash(await boundedBody(indexResponse));
+    if (!bundleHash) throw new Error('Fenix bundle hash missing');
+
+    const bundleResponse = await fetchWithTimeout(new URL('/js/app.' + bundleHash + '.js', OFFICIAL_FENIX_ORIGIN), {
+      headers: { Accept: 'application/javascript, */*' },
+      redirect: 'manual'
+    }, requestTimeoutMs);
+    if (!bundleResponse.ok) throw new Error('Fenix public bundle unavailable');
+
+    const bundleJs = await boundedBody(bundleResponse, 5_000_000);
+    const version = parseFenixFrontendVersion(bundleJs);
+    if (!version) throw new Error('Fenix bundle version missing');
+
+    frontendDetectionCache = {
+      version,
+      bundleHash,
+      expiresAt: Date.now() + FRONTEND_DETECTION_TTL_MS
+    };
+    return { version, bundleHash, source: 'live' };
+  } catch {
+    return {
+      version: cached ? cached.version : fallbackVersion,
+      bundleHash: cached ? cached.bundleHash : null,
+      source: cached ? 'stale-cache' : 'fallback'
+    };
+  }
 }
 
 function encodeQueryValue(value) {
@@ -229,7 +292,7 @@ export class FenixClient {
     return csrfResponse.ok || csrfResponse.status === 204;
   }
 
-  static async login({ baseUrl = 'https://fenix.cbm.ba.gov.br', proxyToken = '', timeoutMs = 30_000, email, password, hcaptchaToken, version = '2.19.1' }) {
+  static async login({ baseUrl = 'https://fenix.cbm.ba.gov.br', proxyToken = '', timeoutMs = 30_000, email, password, hcaptchaToken, version = '2.19.2' }) {
     const parsed = new URL(baseUrl);
     if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.search || parsed.hash) {
       throw new Error('FENIX_BASE_URL must be an HTTPS URL without credentials, query, or fragment');

@@ -45,6 +45,11 @@ export function loadConfig() {
     throw new Error('FENIX_PROXY_TOKEN is required when FENIX_BASE_URL uses MCP_PUBLIC_URL');
   }
 
+  const frontendVersionOverride = (process.env.FENIX_FRONTEND_VERSION_OVERRIDE || '').trim();
+  if (frontendVersionOverride && !/^\d+\.\d+\.\d+$/.test(frontendVersionOverride)) {
+    throw new Error('FENIX_FRONTEND_VERSION_OVERRIDE must use semver such as 2.19.2');
+  }
+
   const bindHost = process.env.MCP_HTTP_HOST || '127.0.0.1';
   const port = intEnv('MCP_HTTP_PORT', 3000, { min: 1, max: 65535 });
   const allowedHosts = new Set([
@@ -69,7 +74,8 @@ export function loadConfig() {
     fenix: {
       baseUrl: fenixBase.origin,
       proxyToken: usesCloudflareFenixProxy ? fenixProxyToken : '',
-      frontendVersion: process.env.FENIX_FRONTEND_VERSION || '2.19.1',
+      frontendVersion: process.env.FENIX_FRONTEND_VERSION || '2.19.2',
+      frontendVersionOverride,
       hcaptchaSiteKey: process.env.FENIX_HCAPTCHA_SITEKEY || 'e94868de-18ba-4314-b0ce-c7c84a1440b6',
       timeoutMs: intEnv('FENIX_TIMEOUT_MS', 30_000, { min: 1000, max: 300_000 }),
       rateLimitPerMinute: intEnv('FENIX_RATE_LIMIT_PER_MINUTE', 60, { min: 1, max: 600 }),
