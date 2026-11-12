@@ -8,7 +8,9 @@ const FENIX_FALLBACK_FRONTEND_VERSION = '2.19.2';
 const API_PREFIX = '/api/v1/';
 const limiterBySession = new Map();
 const FRONTEND_DETECTION_TTL_MS = 6 * 60 * 60_000;
+const FRONTEND_DETECTION_FAILURE_TTL_MS = 5 * 60_000;
 let frontendDetectionCache = null;
+let frontendDetectionRetryAt = 0;
 
 export class FenixApiError extends Error {
   constructor(message, { status, method, operationId, code, validationFields, responseContentType, responseBodyType, responseKeys } = {}) {
@@ -120,8 +122,16 @@ export async function detectFenixFrontendVersion({
   fallbackVersion = FENIX_FALLBACK_FRONTEND_VERSION
 } = {}) {
   const cached = frontendDetectionCache;
-  if (cached && cached.expiresAt > Date.now()) {
+  const now = Date.now();
+  if (cached && cached.expiresAt > now) {
     return { version: cached.version, bundleHash: cached.bundleHash, source: 'cache' };
+  }
+  if (frontendDetectionRetryAt > now) {
+    return {
+      version: cached ? cached.version : fallbackVersion,
+      bundleHash: cached ? cached.bundleHash : null,
+      source: cached ? 'stale-cache' : 'fallback-cache'
+    };
   }
 
   try {
@@ -150,8 +160,10 @@ export async function detectFenixFrontendVersion({
       bundleHash,
       expiresAt: Date.now() + FRONTEND_DETECTION_TTL_MS
     };
+    frontendDetectionRetryAt = 0;
     return { version, bundleHash, source: 'live' };
   } catch {
+    frontendDetectionRetryAt = Date.now() + FRONTEND_DETECTION_FAILURE_TTL_MS;
     return {
       version: cached ? cached.version : fallbackVersion,
       bundleHash: cached ? cached.bundleHash : null,
