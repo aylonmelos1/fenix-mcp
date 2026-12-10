@@ -8,8 +8,16 @@
   },
   "routes": [
     {
-      "pattern": "fenix.example.com/api/v1/*",
-      "zone_name": "example.com"
+      "pattern": "fenix.abaincendio.com.br/api/v1/*",
+      "zone_name": "abaincendio.com.br"
+    },
+    {
+      "pattern": "fenix.abaincendio.com.br/",
+      "zone_name": "abaincendio.com.br"
+    },
+    {
+      "pattern": "fenix.abaincendio.com.br/js/app.*",
+      "zone_name": "abaincendio.com.br"
     }
   ],
   "workers_dev": false,

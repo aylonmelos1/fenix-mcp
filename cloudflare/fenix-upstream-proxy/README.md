@@ -40,3 +40,7 @@ If the proxy is unavailable, return `FENIX_BASE_URL` to the official Fênix host
 - Request `Origin` and `Referer` are rewritten to the upstream origin. Only selected request and response headers are forwarded.
 - The Worker preserves the upstream status and body and removes the upstream cookie `Domain` attribute so the MCP server can retain the cookie jar for its configured proxy origin.
 - Redirects are not followed by the Worker. Review changes to this behavior carefully because login and session cookies cross this boundary.
+
+## Frontend version discovery
+
+Besides `/api/v1/*`, the Worker forwards exactly `GET`/`HEAD` `/` and `GET`/`HEAD` `/js/app.<hex>.js` to the official host, with the same `x-fenix-mcp-proxy-key` check. Only the `Accept` header is forwarded (no cookies, no query string, no body). Add Worker routes for `<host>/` (exact) and `<host>/js/app.*`, in addition to `<host>/api/v1/*`. The exact `/` route takes over `GET /` on that host, so use it only when the MCP service does not serve a root page there. Run the tests with `node --test src/worker.test.js`.
