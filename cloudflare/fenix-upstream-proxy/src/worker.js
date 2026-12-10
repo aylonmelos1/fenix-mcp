@@ -2,6 +2,8 @@ const UPSTREAM_ORIGIN = 'https://fenix.cbm.ba.gov.br';
 const PROXY_PREFIX = '/api/v1/';
 const MAX_BODY_BYTES = 1_000_000;
 const ALLOWED_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
+const STATIC_PATH = /^\/(?:js\/app\.[0-9a-f]{8,40}\.js)?$/;
+const STATIC_METHODS = new Set(['GET', 'HEAD']);
 const FORWARDED_HEADERS = [
   'accept',
   'content-type',
@@ -27,20 +29,22 @@ function stripCookieDomain(value) {
 export default {
   async fetch(request, env) {
     const incomingUrl = new URL(request.url);
-    if (!incomingUrl.pathname.startsWith(PROXY_PREFIX)) return json(404, { error: 'not_found' });
-    if (!ALLOWED_METHODS.has(request.method)) return json(405, { error: 'method_not_allowed' });
+    const isApi = incomingUrl.pathname.startsWith(PROXY_PREFIX);
+    const isStatic = !isApi && STATIC_PATH.test(incomingUrl.pathname);
+    if (!isApi && !isStatic) return json(404, { error: 'not_found' });
+    if (!(isStatic ? STATIC_METHODS : ALLOWED_METHODS).has(request.method)) return json(405, { error: 'method_not_allowed' });
 
     const suppliedKey = request.headers.get('x-fenix-mcp-proxy-key') || '';
     if (!env.FENIX_PROXY_TOKEN || suppliedKey !== env.FENIX_PROXY_TOKEN) {
       return json(404, { error: 'not_found' });
     }
 
-    const body = request.method === 'GET' ? undefined : await request.arrayBuffer();
+    const body = request.method === 'GET' || request.method === 'HEAD' ? undefined : await request.arrayBuffer();
     if (body && body.byteLength > MAX_BODY_BYTES) return json(413, { error: 'request_too_large' });
 
-    const upstreamUrl = new URL(`${incomingUrl.pathname}${incomingUrl.search}`, UPSTREAM_ORIGIN);
+    const upstreamUrl = new URL(isStatic ? incomingUrl.pathname : `${incomingUrl.pathname}${incomingUrl.search}`, UPSTREAM_ORIGIN);
     const headers = new Headers();
-    for (const name of FORWARDED_HEADERS) {
+    for (const name of isStatic ? ['accept'] : FORWARDED_HEADERS) {
       const value = request.headers.get(name);
       if (value !== null) headers.set(name, value);
     }
