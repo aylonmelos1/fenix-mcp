@@ -11,7 +11,10 @@
     "start": "node src/index.js",
     "keys": "node scripts/generate-oauth-keys.mjs",
     "migrate:oauth": "node scripts/migrate-oauth.mjs",
-    "docs:endpoints": "node scripts/render-endpoint-docs.mjs"
+    "docs:endpoints": "node scripts/render-endpoint-docs.mjs",
+    "no-comments:check": "node scripts/check-no-comments.mjs",
+    "test:no-comments": "node --test scripts/check-no-comments.test.mjs",
+    "lint": "npm run no-comments:check"
   },
   "dependencies": {
     "@modelcontextprotocol/node": "^2.0.0",
@@ -20,5 +23,8 @@
     "pg": "^8.13.1",
     "tough-cookie": "^5.1.2",
     "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
   }
 }
