@@ -14,7 +14,8 @@
     "docs:endpoints": "node scripts/render-endpoint-docs.mjs",
     "no-comments:check": "node scripts/check-no-comments.mjs",
     "test:no-comments": "node --test scripts/check-no-comments.test.mjs",
-    "lint": "npm run no-comments:check"
+    "lint": "npm run no-comments:check",
+    "test": "node --test"
   },
   "dependencies": {
     "@modelcontextprotocol/node": "^2.0.0",
