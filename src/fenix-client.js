@@ -270,7 +270,10 @@ export class FenixClient {
     const payload = parsePayload(text, loginResponse.headers.get('content-type'));
     const user = payload?.user ?? payload?.data?.user;
     if (!loginResponse.ok || !user) return { authenticated: false };
-    return { authenticated: true, cookieJar: jar.serializeSync() };
+    const fenixUserId = typeof user.id === 'string' && user.id.trim().length > 0 && user.id.length <= 128
+      ? user.id
+      : Number.isSafeInteger(user.id) && user.id >= 0 ? user.id : undefined;
+    return { authenticated: true, cookieJar: jar.serializeSync(), ...(fenixUserId === undefined ? {} : { fenixUserId }) };
   }
 
   async request({ operation, pathParameters = {}, query = {}, body, signal }) {
