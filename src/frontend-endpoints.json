@@ -1026,7 +1026,7 @@
         },
         "tipo_lista": {
           "type": "string",
-          "description": "Filtro de contexto da lista no painel (ex: minhas_solicitacoes, geral)"
+          "description": "Contexto da lista: \"minhas_solicitacoes\" para solicitações do solicitante autenticado ou \"solicitacoes\" para listagem geral de processos."
         },
         "tipoPessoa": {
           "type": "string",
@@ -1111,7 +1111,7 @@
         }
       },
       "bodyParameters": null,
-      "notes": "Principal ferramenta de listagem de processos para analistas, vistoriadores e solicitantes."
+      "notes": "Para o solicitante autenticado, use tipo_lista=\"minhas_solicitacoes\"; para a lista geral de processos, use tipo_lista=\"solicitacoes\". Valores observados no frontend 2.19.2."
     },
     {
       "method": "GET",
@@ -1479,10 +1479,14 @@
         "dataFinal": {
           "type": "string",
           "description": "Data final (YYYY-MM-DD)"
+        },
+        "tipo_lista": {
+          "type": "string",
+          "description": "Contexto da lista; \"vistoria_revistoria\" lista vistorias e revistorias (HTTP 200 observado no frontend 2.19.2)."
         }
       },
       "bodyParameters": null,
-      "notes": "Painel operacional dos bombeiros militares vistoriadores."
+      "notes": "Use query tipo_lista=\"vistoria_revistoria\" para listar vistorias e revistorias; resposta HTTP 200 observada no frontend 2.19.2. A visibilidade depende do perfil autenticado."
     },
     {
       "method": "GET",
