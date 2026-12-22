@@ -506,7 +506,7 @@ export class FenixOAuthServer {
         codeChallenge: code_challenge,
         codeChallengeMethod: 'S256',
         resource,
-        fenix: { cookieJar: session.cookieJar, authenticatedAt: nowIso, lastKeepAliveAt: nowIso },
+        fenix: { cookieJar: session.cookieJar, ...(session.fenixUserId === undefined ? {} : { fenixUserId: session.fenixUserId }), authenticatedAt: nowIso, lastKeepAliveAt: nowIso },
         expiresAt: now + AUTH_CODE_TTL_MS
       });
     } catch (error) {
