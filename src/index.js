@@ -94,7 +94,9 @@ function htmlFormOriginAllowed(req, publicOrigin) {
 async function resolveFenixFrontendVersion(config) {
   const detected = await detectFenixFrontendVersion({
     timeoutMs: 5_000,
-    fallbackVersion: config.fenix.frontendVersion
+    fallbackVersion: config.fenix.frontendVersion,
+    baseUrl: config.fenix.baseUrl,
+    proxyToken: config.fenix.proxyToken
   });
   const override = config.fenix.frontendVersionOverride;
   return override

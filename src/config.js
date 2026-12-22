@@ -74,7 +74,7 @@ export function loadConfig() {
     fenix: {
       baseUrl: fenixBase.origin,
       proxyToken: usesCloudflareFenixProxy ? fenixProxyToken : '',
-      frontendVersion: process.env.FENIX_FRONTEND_VERSION || '2.19.2',
+      frontendVersion: process.env.FENIX_FRONTEND_VERSION || '3.1.1',
       frontendVersionOverride,
       hcaptchaSiteKey: process.env.FENIX_HCAPTCHA_SITEKEY || 'e94868de-18ba-4314-b0ce-c7c84a1440b6',
       timeoutMs: intEnv('FENIX_TIMEOUT_MS', 30_000, { min: 1000, max: 300_000 }),

@@ -4,7 +4,7 @@ import { CookieJar } from 'tough-cookie';
 const MAX_RESPONSE_BYTES = 1_000_000;
 const MAX_REQUEST_BYTES = 1_000_000;
 const OFFICIAL_FENIX_ORIGIN = 'https://fenix.cbm.ba.gov.br';
-const FENIX_FALLBACK_FRONTEND_VERSION = '2.19.2';
+const FENIX_FALLBACK_FRONTEND_VERSION = '3.1.1';
 const API_PREFIX = '/api/v1/';
 const limiterBySession = new Map();
 const FRONTEND_DETECTION_TTL_MS = 6 * 60 * 60_000;
@@ -119,7 +119,9 @@ function parseFenixFrontendVersion(bundleJs) {
 
 export async function detectFenixFrontendVersion({
   timeoutMs = 5_000,
-  fallbackVersion = FENIX_FALLBACK_FRONTEND_VERSION
+  fallbackVersion = FENIX_FALLBACK_FRONTEND_VERSION,
+  baseUrl = OFFICIAL_FENIX_ORIGIN,
+  proxyToken = ''
 } = {}) {
   const cached = frontendDetectionCache;
   const now = Date.now();
@@ -136,8 +138,8 @@ export async function detectFenixFrontendVersion({
 
   try {
     const requestTimeoutMs = Math.max(1_000, Math.min(timeoutMs, 5_000));
-    const indexResponse = await fetchWithTimeout(new URL('/', OFFICIAL_FENIX_ORIGIN), {
-      headers: { Accept: 'text/html' },
+    const indexResponse = await fetchWithTimeout(new URL('/', baseUrl), {
+      headers: proxyHeaders({ Accept: 'text/html' }, proxyToken),
       redirect: 'manual'
     }, requestTimeoutMs);
     if (!indexResponse.ok) throw new Error('Fenix public index unavailable');
@@ -145,8 +147,8 @@ export async function detectFenixFrontendVersion({
     const bundleHash = parseFenixBundleHash(await boundedBody(indexResponse));
     if (!bundleHash) throw new Error('Fenix bundle hash missing');
 
-    const bundleResponse = await fetchWithTimeout(new URL('/js/app.' + bundleHash + '.js', OFFICIAL_FENIX_ORIGIN), {
-      headers: { Accept: 'application/javascript, */*' },
+    const bundleResponse = await fetchWithTimeout(new URL('/js/app.' + bundleHash + '.js', baseUrl), {
+      headers: proxyHeaders({ Accept: 'application/javascript, */*' }, proxyToken),
       redirect: 'manual'
     }, requestTimeoutMs);
     if (!bundleResponse.ok) throw new Error('Fenix public bundle unavailable');
@@ -304,7 +306,7 @@ export class FenixClient {
     return csrfResponse.ok || csrfResponse.status === 204;
   }
 
-  static async login({ baseUrl = 'https://fenix.cbm.ba.gov.br', proxyToken = '', timeoutMs = 30_000, email, password, hcaptchaToken, version = '2.19.2' }) {
+  static async login({ baseUrl = 'https://fenix.cbm.ba.gov.br', proxyToken = '', timeoutMs = 30_000, email, password, hcaptchaToken, version = FENIX_FALLBACK_FRONTEND_VERSION }) {
     const parsed = new URL(baseUrl);
     if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.search || parsed.hash) {
       throw new Error('FENIX_BASE_URL must be an HTTPS URL without credentials, query, or fragment');
