@@ -7,6 +7,10 @@ description: Use o MCP Fênix para consultar dados do sistema CBMBA com seguran�
 
 Use esta Skill quando precisar consultar ou, quando o usuário pedir explicitamente, executar uma operação no Fênix pelo MCP.
 
+## Versão do frontend e catálogo
+
+fenix_list_endpoints informa frontendVersion (versão ativa, detectada no frontend ou obtida pelo fallback) e catalogVersion (versão da captura estática de operações). Uma versão ativa mais nova não significa que todas as rotas foram recapturadas ou validadas; use somente parâmetros documentados e confirmados.
+
 ## Fluxo de leitura
 
 1. Comece com `fenix_list_endpoints`, usando `method: "GET"` e `access: "read-only"`. O catálogo pode ter mais de uma página; use `offset` para continuar quando necessário.
@@ -35,8 +39,10 @@ Para consultar os dados do solicitante, seus imóveis vinculados e o andamento d
    - Chame `get_usuarios_param_edifications` (`GET /api/v1/usuarios/{param1}/edifications`) com `path_parameters: { "param1": String(user.id) }`.
    - **IMPORTANTE**: Nunca utilize a rota `get_edifications` (`GET /api/v1/edifications`), pois ela retorna HTTP 404 no Fênix. O Fênix vincula edificações diretamente ao usuário solicitante.
 3. **Passo 3 — Listar solicitações e processos em andamento**:
-   - Chame `get_request` (`GET /api/v1/request`) para listar solicitações gerais de serviço e vistorias.
-   - Chame `get_technicalproject` (`GET /api/v1/technicalproject`) para listar processos de projetos técnicos (PTS, PT, etc.).
+   - Para solicitações do solicitante autenticado, chame get_request (GET /api/v1/request) com query: { "tipo_lista": "minhas_solicitacoes" }.
+   - Para a lista geral de processos, use query: { "tipo_lista": "solicitacoes" } em get_request, respeitando os dados que o perfil autenticado pode visualizar.
+   - Chame get_technicalproject (GET /api/v1/technicalproject) para listar processos de projetos técnicos (PTS, PT, etc.).
+   - Para a lista operacional de vistorias e revistorias, chame get_survey (GET /api/v1/survey) com query: { "tipo_lista": "vistoria_revistoria" }. Esse filtro respondeu HTTP 200 no frontend 2.19.2; a permissão e os registros retornados dependem do perfil autenticado.
 
 ---
 

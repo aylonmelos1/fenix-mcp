@@ -10,7 +10,7 @@ import { toNodeHandler } from '@modelcontextprotocol/node';
 import { loadConfig } from './config.js';
 import { PgOAuthStore, OAuthStoreError } from './oauth-store.js';
 import { FenixOAuthServer } from './oauth.js';
-import { FenixClient } from './fenix-client.js';
+import { FenixClient, detectFenixFrontendVersion } from './fenix-client.js';
 import { buildMcpServer } from './server.js';
 import { readRequestBody } from './http-body.js';
 
@@ -91,11 +91,27 @@ function htmlFormOriginAllowed(req, publicOrigin) {
   try { return new URL(referer).origin === publicOrigin; } catch { return false; }
 }
 
+async function resolveFenixFrontendVersion(config) {
+  const detected = await detectFenixFrontendVersion({
+    timeoutMs: 5_000,
+    fallbackVersion: config.fenix.frontendVersion,
+    baseUrl: config.fenix.baseUrl,
+    proxyToken: config.fenix.proxyToken
+  });
+  const override = config.fenix.frontendVersionOverride;
+  return override
+    ? { ...detected, version: override, source: 'override' }
+    : detected;
+}
+
 async function main() {
   const config = loadConfig();
   const catalog = JSON.parse(await readFile(resolve(root, 'src/frontend-endpoints.json'), 'utf8'));
   const fenixSkill = await readFile(resolve(root, 'skills/fenix/SKILL.md'), 'utf8');
   const operations = catalog.operations;
+  let frontendVersionInfo = await resolveFenixFrontendVersion(config);
+  let activeFrontendVersion = frontendVersionInfo.version;
+  console.info('[fenix-mcp] Fenix frontend ' + activeFrontendVersion + ' (' + frontendVersionInfo.source + ')');
   const oauthStore = new PgOAuthStore({
     connectionString: config.oauth.databaseUrl,
     hmacKeyring: config.oauth.hmacKeyring,
@@ -117,10 +133,17 @@ async function main() {
     publicUrl: config.oauth.publicUrl,
     store: oauthStore,
     logger: console,
-    fenixVersion: config.fenix.frontendVersion,
+    fenixVersion: activeFrontendVersion,
     hcaptchaSiteKey: config.fenix.hcaptchaSiteKey
   });
-  oauth.fenixLogin = async ({ email, password, hcaptchaToken, version }) => {
+  const refreshFrontendVersion = async () => {
+    frontendVersionInfo = await resolveFenixFrontendVersion(config);
+    activeFrontendVersion = frontendVersionInfo.version;
+    oauth.fenixVersion = activeFrontendVersion;
+    return frontendVersionInfo;
+  };
+  oauth.fenixLogin = async ({ email, password, hcaptchaToken }) => {
+    const currentFrontend = await refreshFrontendVersion();
     return FenixClient.login({
       baseUrl: config.fenix.baseUrl,
       proxyToken: config.fenix.proxyToken,
@@ -128,7 +151,7 @@ async function main() {
       email,
       password,
       hcaptchaToken,
-      version: version || config.fenix.frontendVersion
+      version: currentFrontend.version
     });
   };
 
@@ -188,11 +211,13 @@ async function main() {
   const httpHandler = createMcpHandler(async (context) => {
     const authInfo = context?.authInfo;
     if (!authInfo?.extra?.fenix?.cookieJar || !authInfo?.extra?.grantId) throw new Error('Validated Fenix OAuth session is missing.');
+    const currentFrontend = await refreshFrontendVersion();
     const client = createGrantFenixClient(authInfo.extra.grantId, authInfo.extra.fenix);
     return buildMcpServer({
       client,
       operations,
-      frontendVersion: catalog.source.frontendVersion,
+      frontendVersion: currentFrontend.version,
+      catalogVersion: catalog.source.frontendVersion,
       skillMarkdown: fenixSkill,
       failureStore: oauthStore,
       grantKey: createHash('sha256').update(authInfo.extra.grantId).digest('hex'),
@@ -214,7 +239,17 @@ async function main() {
         return res.end();
       }
 
-      if (pathname === '/healthz' && req.method === 'GET') return json(res, 200, { ok: true, service: 'fenix-mcp', frontendVersion: catalog.source.frontendVersion, operationCount: operations.length });
+      if (pathname === '/healthz' && req.method === 'GET') {
+        const currentFrontend = await refreshFrontendVersion();
+        return json(res, 200, {
+          ok: true,
+          service: 'fenix-mcp',
+          frontendVersion: currentFrontend.version,
+          frontendVersionSource: currentFrontend.source,
+          catalogVersion: catalog.source.frontendVersion,
+          operationCount: operations.length
+        });
+      }
 
       if (pathname === '/.well-known/oauth-authorization-server' && req.method === 'GET') return json(res, 200, oauth.oauthMetadata());
       if (pathname === '/.well-known/oauth-protected-resource' || pathname.startsWith('/.well-known/oauth-protected-resource/')) {
@@ -245,6 +280,7 @@ async function main() {
         if (req.method === 'GET') {
           return limiter.authorizePage(req, res, async () => {
             try {
+              await refreshFrontendVersion();
               const result = await oauth.authorizeForm(Object.fromEntries(url.searchParams.entries()));
               return html(res, result.status || 200, result.body);
             } catch (error) {

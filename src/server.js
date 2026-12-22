@@ -155,7 +155,7 @@ function buildSkillEntry(markdown, frontmatter) {
   };
 }
 
-export function buildMcpServer({ client, operations, frontendVersion, skillMarkdown, failureStore, grantKey, exposeSkillsExtension = true }) {
+export function buildMcpServer({ client, operations, frontendVersion, catalogVersion, skillMarkdown, failureStore, grantKey, exposeSkillsExtension = true }) {
   const frontmatter = parseSkillFrontmatter(skillMarkdown);
   const skillEntry = buildSkillEntry(skillMarkdown, frontmatter);
   const skillEntrySchema = z.object({
@@ -279,6 +279,7 @@ export function buildMcpServer({ client, operations, frontendVersion, skillMarkd
       );
       return success({
         frontendVersion,
+        catalogVersion,
         count: filtered.length,
         offset,
         limit,

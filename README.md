@@ -71,7 +71,8 @@ O Worker é opcional. Quando habilitado, o e-mail, a senha e o resultado do hCap
    | `MCP_HTTP_PATH` | Deve permanecer `/mcp` para manter a validação exata do recurso OAuth. |
    | `FENIX_BASE_URL` | Origem HTTPS da API ou do Worker opcional. Por padrão, usa o host oficial do Fênix. |
    | `FENIX_PROXY_TOKEN` | Segredo compartilhado com o Worker, necessário quando `FENIX_BASE_URL` usa a mesma origem de `MCP_PUBLIC_URL`. |
-   | `FENIX_FRONTEND_VERSION` | Versão informada ao endpoint de login; valor padrão `2.19.1`. O catálogo mantém sua própria versão em `src/frontend-endpoints.json`. |
+| `FENIX_FRONTEND_VERSION` | Versão de fallback para o login quando a detecção pública do frontend não responde; padrão `3.1.1`. |
+| `FENIX_FRONTEND_VERSION_OVERRIDE` | Versão manual opcional que substitui a detecção automática; deixe vazia para detectar o bundle público. |
    | `FENIX_HCAPTCHA_SITEKEY` | Site key pública usada pela página de autorização. Não é um segredo. |
    | `FENIX_TIMEOUT_MS` | Limite de tempo das chamadas upstream; padrão `30000`. |
    | `FENIX_RATE_LIMIT_PER_MINUTE` | Limite local de chamadas ao Fênix por minuto; padrão `60`. |
@@ -89,7 +90,7 @@ O Worker é opcional. Quando habilitado, o e-mail, a senha e o resultado do hCap
    npm start
    ```
 
-   `GET /healthz` informa que o processo está respondendo e mostra a versão do catálogo e a quantidade de operações. A descoberta OAuth fica em `/.well-known/oauth-authorization-server`; os metadados do recurso protegido ficam em `/.well-known/oauth-protected-resource/mcp`.
+   `GET /healthz` informa que o processo está respondendo, a versão ativa do frontend (frontendVersion), sua origem (frontendVersionSource), a versão de captura do catálogo (catalogVersion) e a quantidade de operações. A descoberta OAuth fica em `/.well-known/oauth-authorization-server`; os metadados do recurso protegido ficam em `/.well-known/oauth-protected-resource/mcp`.
 
 ## Conectar um cliente MCP
 
@@ -134,7 +135,7 @@ Esse caminho permite que o tráfego saia da Cloudflare em direção ao host upst
 - A classificação de acesso do catálogo é heurística. Para consultas, o método `GET` é o critério operacional.
 - Nem todas as operações documentam os parâmetros obrigatórios. Respostas `422` são resumidas com campos de validação quando o upstream os fornece, sem devolver o corpo completo ou os valores enviados.
 - O site key de hCaptcha pode exigir autorização do domínio usado na página OAuth. Se o widget rejeitar o host, configure uma site key aceita pelo serviço upstream em `FENIX_HCAPTCHA_SITEKEY`.
-- No catálogo baseado no frontend `2.19.1`, `get_edifications` e `get_solicitacoes_param_retificacoes` tiveram respostas upstream `404` e `405`. São ocultadas por padrão e podem ser vistas com `include_unavailable=true`.
+- A captura estática do catálogo continua baseada no frontend 2.19.1, enquanto a versão ativa é detectada no frontend público (fallback 3.1.1). get_edifications e get_solicitacoes_param_retificacoes tiveram respostas upstream 404 e 405 na captura anterior; são ocultadas por padrão e podem ser vistas com include_unavailable=true.
 - Nenhuma resposta de saúde, inicialização OAuth ou listagem de ferramentas comprova que todas as operações funcionam no backend. Não há garantia de sucesso sem uma chamada real autorizada.
 - Operações de escrita não foram verificadas em homologação; use apenas um ambiente e dados descartáveis para validar seus esquemas e efeitos.
 

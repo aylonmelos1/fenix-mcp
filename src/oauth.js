@@ -85,7 +85,7 @@ export function oauthError(error, errorDescription) {
 }
 
 export class FenixOAuthServer {
-  constructor({ publicUrl, store, logger = console, fetchRemoteJson = fetchBoundedJson, fenixVersion = '2.19.1', hcaptchaSiteKey = 'e94868de-18ba-4314-b0ce-c7c84a1440b6' }) {
+  constructor({ publicUrl, store, logger = console, fetchRemoteJson = fetchBoundedJson, fenixVersion = '3.1.1', hcaptchaSiteKey = 'e94868de-18ba-4314-b0ce-c7c84a1440b6' }) {
     this.base = new URL(publicUrl);
     this.store = store;
     this.logger = logger;
